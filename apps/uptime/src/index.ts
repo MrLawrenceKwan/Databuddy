@@ -2,6 +2,7 @@ import { Receiver } from "@upstash/qstash";
 import { Elysia } from "elysia";
 import { z } from "zod";
 import { type CheckOptions, checkUptime, lookupSchedule } from "./actions";
+import { checkAndTriggerAlarms } from "./alarm-trigger";
 import type { JsonParsingConfig } from "./json-parser";
 import { sendUptimeEvent } from "./lib/producer";
 import {
@@ -187,6 +188,21 @@ const app = new Elysia()
 				});
 				console.error(
 					"[uptime] Failed to send uptime event:",
+					monitorId,
+					error instanceof Error ? error.message : String(error)
+				);
+			}
+
+			// Check and trigger alarms if conditions are met
+			try {
+				await checkAndTriggerAlarms(result.data);
+			} catch (error) {
+				captureError(error, {
+					type: "alarm_trigger_error",
+					monitorId,
+				});
+				console.error(
+					"[uptime] Failed to check/trigger alarms:",
 					monitorId,
 					error instanceof Error ? error.message : String(error)
 				);
